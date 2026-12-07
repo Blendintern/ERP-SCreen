@@ -1,5 +1,6 @@
 const express = require("express");
 const store = require("./store");
+const { nextShortCode } = require("./store/shortCode");
 
 const router = express.Router();
 
@@ -23,6 +24,18 @@ router.get("/", async (req, res, next) => {
     const accountType = (req.query.accountType || "").trim();
     const { items, total } = await store.listMasters({ q, accountType, page, pageSize });
     res.json({ items, total, page, pageSize });
+  } catch (err) { next(err); }
+});
+
+// GET /api/masters/next-short-code?name=<party name>
+// A live preview of the Short Name a new record would get (first letter of
+// the party name + a serial number that restarts per letter). The value
+// actually saved is recomputed authoritatively inside store.createMaster, so
+// this route only ever shows a preview and is never itself a source of truth.
+router.get("/next-short-code", async (req, res, next) => {
+  try {
+    const rows = await store.listAllFull();
+    res.json({ shortName: nextShortCode(rows, req.query.name || "") });
   } catch (err) { next(err); }
 });
 

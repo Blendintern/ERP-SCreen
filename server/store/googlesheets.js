@@ -12,6 +12,7 @@
 // Exported as a factory so a fake Sheets client can be substituted in tests
 // without real Google credentials - see the `sheets` parameter.
 const { google } = require("googleapis");
+const { nextShortCode } = require("./shortCode");
 
 const SHEET_NAME = "Masters";
 const PRIORITY_COLUMNS = ["id", "MasterName", "AccountType", "GroupName", "Code", "createdAt", "updatedAt"];
@@ -124,7 +125,11 @@ function createGoogleSheetsStore(spreadsheetId, { sheets } = {}) {
       const rows = await loadAll();
       const nextId = rows.reduce((max, r) => Math.max(max, Number(r.id) || 0), 0) + 1;
       const now = new Date().toISOString();
-      const row = { ...fields, id: nextId, createdAt: now, updatedAt: now };
+      // ShortName is an auto-assigned code (first letter of MasterName + a
+      // per-letter serial number), computed here - inside the same serialized
+      // queue as the read of existing rows - so two concurrent creates can
+      // never be handed the same code.
+      const row = { ...fields, ShortName: nextShortCode(rows, fields.MasterName), id: nextId, createdAt: now, updatedAt: now };
       rows.push(row);
       await saveAll(rows);
       return row;
